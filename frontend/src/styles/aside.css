@@ -1,0 +1,53 @@
+.aside-chat,
+.aside-dropdown {
+  display: grid;
+  gap: 16px;
+}
+
+.aside-chat-list {
+  display: grid;
+  gap: 12px;
+}
+
+.aside-chat-message {
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.65);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+.aside-chat-message strong,
+.aside-chat-message p {
+  display: block;
+  margin: 0;
+}
+
+.aside-chat-message p {
+  margin-top: 6px;
+  line-height: 1.5;
+}
+
+.aside-dropdown-value {
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+
+.aside-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.aside-chip {
+  padding: 10px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.54);
+  color: #3d5042;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.aside-chip.active {
+  background: rgba(126, 174, 139, 0.22);
+  color: #1c2d21;
+}

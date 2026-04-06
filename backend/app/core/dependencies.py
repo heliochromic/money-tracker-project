@@ -1,0 +1,67 @@
+from collections.abc import AsyncIterator
+
+from fastapi import Depends, Request
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import Settings, get_settings
+from app.core.database import session_scope
+from app.core.security import read_session_token
+from app.models.user import User
+from app.repositories.health import HealthRepository
+from app.repositories.users import UserRepository
+from app.services.auth import AuthService
+from app.services.health import HealthService
+
+
+def get_app_settings() -> Settings:
+    return get_settings()
+
+
+async def get_db_session(request: Request) -> AsyncIterator[AsyncSession | None]:
+    factory = request.app.state.session_factory
+    async for session in session_scope(factory):
+        yield session
+
+
+async def get_health_repository(
+    session: AsyncSession | None = Depends(get_db_session),
+    settings: Settings = Depends(get_app_settings),
+) -> HealthRepository:
+    return HealthRepository(session=session, settings=settings)
+
+
+async def get_health_service(
+    repository: HealthRepository = Depends(get_health_repository),
+    settings: Settings = Depends(get_app_settings),
+) -> HealthService:
+    return HealthService(repository=repository, settings=settings)
+
+
+async def get_user_repository(
+    session: AsyncSession | None = Depends(get_db_session),
+) -> UserRepository:
+    return UserRepository(session=session)
+
+
+async def get_auth_service(
+    repository: UserRepository = Depends(get_user_repository),
+    settings: Settings = Depends(get_app_settings),
+) -> AuthService:
+    return AuthService(repository=repository, settings=settings)
+
+
+def get_current_user_id(
+    request: Request,
+    settings: Settings = Depends(get_app_settings),
+) -> str | None:
+    token = request.cookies.get(settings.auth_cookie_name)
+    if token is None:
+        return None
+    return read_session_token(token, settings.auth_secret_key)
+
+
+async def get_current_user(
+    user_id: str | None = Depends(get_current_user_id),
+    service: AuthService = Depends(get_auth_service),
+) -> User:
+    return await service.get_current_user(user_id)
