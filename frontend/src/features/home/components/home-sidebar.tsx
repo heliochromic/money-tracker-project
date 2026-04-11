@@ -1,18 +1,11 @@
-import { ChangeEvent, FormEvent, useState } from "react";
+import { FormEvent, useState } from "react";
 
-const categories = ["Food", "Transport", "Housing", "Health", "Shopping", "Other"];
+import { useTransactionForm } from "@/features/home/hooks/use-transaction-form";
 
 export function HomeSidebar() {
-  const [activePanel, setActivePanel] = useState<"expense" | "assistant" | null>(null);
-  const [category, setCategory] = useState(categories[0]);
-  const [expenseName, setExpenseName] = useState("");
-  const [amount, setAmount] = useState("");
-  const [date, setDate] = useState("2026-04-05");
+  const [activePanel, setActivePanel] = useState<"transaction" | "assistant" | null>(null);
   const [prompt, setPrompt] = useState("");
-
-  const onExpenseSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-  };
+  const form = useTransactionForm();
 
   const onPromptSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -21,56 +14,56 @@ export function HomeSidebar() {
   return (
     <div className="dashboard-sidebar">
       <form
-        className={activePanel === "expense" ? "aside-card utility-card accordion-card expanded" : "aside-card utility-card accordion-card"}
-        onSubmit={onExpenseSubmit}
+        className={activePanel === "transaction" ? "aside-card utility-card accordion-card expanded" : "aside-card utility-card accordion-card"}
+        onSubmit={form.onSubmit}
       >
         <button
-          aria-expanded={activePanel === "expense"}
+          aria-expanded={activePanel === "transaction"}
           className="accordion-toggle"
-          onClick={() => setActivePanel(activePanel === "expense" ? null : "expense")}
+          onClick={() => setActivePanel(activePanel === "transaction" ? null : "transaction")}
           type="button"
         >
           <div>
-            <p className="section-label">Expense</p>
-            <h2>add expenses manually</h2>
+            <p className="section-label">Transaction</p>
+            <h2>add transactions manually</h2>
           </div>
-          <span className="accordion-icon">{activePanel === "expense" ? "−" : "+"}</span>
+          <span className="accordion-icon">{activePanel === "transaction" ? "−" : "+"}</span>
         </button>
-        <div className={activePanel === "expense" ? "accordion-body expanded" : "accordion-body"}>
+        <div className={activePanel === "transaction" ? "accordion-body expanded" : "accordion-body"}>
           <div className="accordion-inner">
             <label className="field">
-              <span>Category</span>
-              <div className="inline-field">
-                <select
-                  className="select-input"
-                  onChange={(event: ChangeEvent<HTMLSelectElement>) => setCategory(event.target.value)}
-                  value={category}
-                >
-                  {categories.map((option) => (
-                    <option key={option} value={option}>
-                      {option}
-                    </option>
-                  ))}
-                </select>
-                <button className="square-button" type="button">
-                  Edit
-                </button>
-              </div>
+              <span>Type</span>
+              <select className="select-input" onChange={form.onTypeChange} value={form.type}>
+                <option value="expense">Expense</option>
+                <option value="income">Income</option>
+                <option value="investment">Investment</option>
+              </select>
             </label>
             <label className="field">
-              <span>Expense name</span>
-              <input onChange={(event) => setExpenseName(event.target.value)} type="text" value={expenseName} />
+              <span>Category</span>
+              <select className="select-input" onChange={form.onCategoryChange} value={form.category}>
+                {form.categories.map((option) => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>Name</span>
+              <input onChange={form.onNameChange} type="text" value={form.name} />
             </label>
             <label className="field">
               <span>Amount</span>
-              <input onChange={(event) => setAmount(event.target.value)} type="number" value={amount} />
+              <input onChange={form.onAmountChange} step="0.01" type="number" value={form.amount} />
             </label>
             <label className="field">
               <span>Date</span>
-              <input onChange={(event) => setDate(event.target.value)} type="date" value={date} />
+              <input onChange={form.onDateChange} type="date" value={form.date} />
             </label>
-            <button className="primary-button" type="submit">
-              Add expense
+            {form.errorMessage ? <p className="surface-copy">{form.errorMessage}</p> : null}
+            <button className="primary-button" disabled={form.isPending} type="submit">
+              {form.isPending ? "Saving..." : "Add transaction"}
             </button>
           </div>
         </div>
