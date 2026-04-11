@@ -39,7 +39,7 @@ class TransactionResponse(BaseModel):
     description: str
     category: str
     amount: Decimal
-    notes: str | None
+    notes: str | None = None
     timestamp: datetime
     updated_at: datetime
 

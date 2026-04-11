@@ -40,13 +40,15 @@ export async function apiRequest<T>(
   schema: ZodType<T>,
   options: RequestOptions
 ): Promise<T> {
+  const headers = new Headers(options.headers);
+  if (!(options.body instanceof FormData) && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+
   const response = await fetch(`${API_BASE_URL}${options.path}`, {
     ...options,
     credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers
-    }
+    headers
   });
 
   if (!response.ok) {
@@ -58,13 +60,15 @@ export async function apiRequest<T>(
 }
 
 export async function apiRequestVoid(options: RequestOptions): Promise<void> {
+  const headers = new Headers(options.headers);
+  if (!(options.body instanceof FormData) && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+
   const response = await fetch(`${API_BASE_URL}${options.path}`, {
     ...options,
     credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers
-    }
+    headers
   });
 
   if (!response.ok) {

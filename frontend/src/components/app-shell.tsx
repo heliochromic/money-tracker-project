@@ -1,7 +1,5 @@
-import { NavLink } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { PropsWithChildren, ReactNode } from "react";
-
-import { useSessionStore } from "@/store/session-store";
 
 type AppShellProps = PropsWithChildren<{
   title: string;
@@ -10,33 +8,31 @@ type AppShellProps = PropsWithChildren<{
 }>;
 
 export function AppShell({ title, aside, children, variant = "default" }: AppShellProps) {
-  const user = useSessionStore((state) => state.user);
+  const location = useLocation();
   const links = [
-    { to: "/", label: "Main" },
-    ...(user
-      ? [
-          { to: "/account", label: "Your Account" }
-        ]
+    ...(location.pathname === "/login"
+      ? [{ to: "/login", label: "Login" }]
       : [
-          { to: "/login", label: "Login" }
+          { to: "/", label: "Main" },
+          { to: "/account", label: "Your Account" }
         ])
   ];
 
   return (
-    <div className={variant === "dashboard" ? "app-frame dashboard-frame" : "app-frame"}>
+    <div className={variant === "dashboard" ? "app-frame dashboard-frame" : "app-frame"} key={location.pathname}>
       <header className="topbar">
         <div>
           <h1>{title}</h1>
         </div>
         <nav className="tabs" aria-label="Primary">
           {links.map((link) => (
-            <NavLink
+            <a
               key={link.to}
-              className={({ isActive }) => (isActive ? "tab active" : "tab")}
-              to={link.to}
+              className={location.pathname === link.to ? "tab active" : "tab"}
+              href={link.to}
             >
               {link.label}
-            </NavLink>
+            </a>
           ))}
         </nav>
       </header>

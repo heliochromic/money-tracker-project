@@ -33,7 +33,7 @@ export function LoginPage() {
   }, [currentUserQuery.data, setUser]);
 
   if (currentUserQuery.isSuccess) {
-    return <Navigate replace to="/account" />;
+    return <Navigate replace to="/" />;
   }
 
   return (
@@ -45,9 +45,11 @@ export function LoginPage() {
       }
       title={copy.title}
     >
-      <section className="login-visual">
-        <img alt="Workspace preview" className="login-image" src={loginImage} />
-      </section>
+      <div className="login-visual-wrap">
+        <section className="login-visual">
+          <img alt="Workspace preview" className="login-image" src={loginImage} />
+        </section>
+      </div>
     </AppShell>
   );
 }

@@ -18,7 +18,6 @@ class TransactionService:
             description=payload.description,
             category=payload.category,
             amount=payload.amount,
-            notes=payload.notes,
             timestamp=payload.timestamp,
         )
 
@@ -50,6 +49,27 @@ class TransactionService:
                 detail="You do not have access to this transaction",
             )
         return transaction
+
+    async def query(
+        self,
+        user_id: str,
+        *,
+        type: TransactionType | None = None,
+        category: str | None = None,
+        date_from=None,
+        date_to=None,
+        limit: int = 10,
+        sort_by: str = "date_desc",
+    ) -> list[Transaction]:
+        return await self.repository.query_by_user(
+            user_id,
+            type=type,
+            category=category,
+            date_from=date_from,
+            date_to=date_to,
+            limit=limit,
+            sort_by=sort_by,
+        )
 
     async def update(self, user_id: str, transaction_id: int, payload: UpdateTransactionRequest) -> Transaction:
         transaction = await self.get_one(user_id, transaction_id)

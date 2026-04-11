@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     auth_secret_key: str = "change-me-for-production"
     auth_cookie_name: str = "ledgergrid_session"
     auth_session_ttl_hours: int = 24 * 7
+    openai_api_key: str | None = None
+    openai_base_url: str = "https://api.openai.com/v1"
+    openai_chat_model: str = "gpt-5.4-nano"
 
     model_config = SettingsConfigDict(
         env_file=".env",

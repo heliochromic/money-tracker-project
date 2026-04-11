@@ -1,9 +1,10 @@
 type AsideCardItem = {
   id: string;
   type: "card";
-  label: string;
+  label?: string;
   title: string;
   body: string;
+  href?: string;
 };
 
 type AsideChatMessage = {
@@ -50,12 +51,20 @@ export function Aside({ items }: AsideProps) {
   );
 }
 
-function AsideCard({ label, title, body }: AsideCardItem) {
+function AsideCard({ label, title, body, href }: AsideCardItem) {
   return (
     <section className="aside-card">
-      <p className="section-label">{label}</p>
+      {label ? <p className="section-label">{label}</p> : null}
       <h2>{title}</h2>
-      <p>{body}</p>
+      {href ? (
+        <p>
+          <a href={href} rel="noreferrer" target="_blank">
+            {body}
+          </a>
+        </p>
+      ) : (
+        <p>{body}</p>
+      )}
     </section>
   );
 }

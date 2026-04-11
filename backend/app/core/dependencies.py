@@ -11,6 +11,7 @@ from app.repositories.health import HealthRepository
 from app.repositories.stats import StatsRepository
 from app.repositories.transactions import TransactionRepository
 from app.repositories.users import UserRepository
+from app.services.assistant import AssistantService
 from app.services.auth import AuthService
 from app.services.health import HealthService
 from app.services.stats import StatsService
@@ -93,3 +94,11 @@ async def get_stats_service(
     repository: StatsRepository = Depends(get_stats_repository),
 ) -> StatsService:
     return StatsService(repository=repository)
+
+
+async def get_assistant_service(
+    transaction_service: TransactionService = Depends(get_transaction_service),
+    stats_service: StatsService = Depends(get_stats_service),
+    settings: Settings = Depends(get_app_settings),
+) -> AssistantService:
+    return AssistantService(settings=settings, transaction_service=transaction_service, stats_service=stats_service)

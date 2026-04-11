@@ -24,7 +24,6 @@ class TransactionRepository:
         description: str,
         category: str,
         amount: Decimal,
-        notes: str | None,
         timestamp: datetime | None,
     ) -> Transaction:
         transaction = Transaction(
@@ -34,7 +33,6 @@ class TransactionRepository:
             description=description,
             category=category,
             amount=amount,
-            notes=notes,
         )
         if timestamp is not None:
             transaction.timestamp = timestamp
@@ -69,8 +67,44 @@ class TransactionRepository:
         result = await self.session.scalars(statement)
         return list(result.all())
 
+    async def query_by_user(
+        self,
+        user_id: str,
+        *,
+        type: TransactionType | None = None,
+        category: str | None = None,
+        date_from: datetime | None = None,
+        date_to: datetime | None = None,
+        limit: int = 10,
+        sort_by: str = "date_desc",
+    ) -> list[Transaction]:
+        statement = select(Transaction).where(Transaction.user_id == user_id)
+        if type is not None:
+            statement = statement.where(Transaction.type == type)
+        if category is not None:
+            statement = statement.where(Transaction.category == category)
+        if date_from is not None:
+            statement = statement.where(Transaction.timestamp >= date_from)
+        if date_to is not None:
+            statement = statement.where(Transaction.timestamp <= date_to)
+
+        if sort_by == "date_asc":
+            statement = statement.order_by(Transaction.timestamp.asc())
+        elif sort_by == "amount_desc":
+            statement = statement.order_by(Transaction.amount.desc(), Transaction.timestamp.desc())
+        elif sort_by == "amount_asc":
+            statement = statement.order_by(Transaction.amount.asc(), Transaction.timestamp.desc())
+        else:
+            statement = statement.order_by(Transaction.timestamp.desc())
+
+        statement = statement.limit(limit)
+        result = await self.session.scalars(statement)
+        return list(result.all())
+
     async def update(self, transaction: Transaction, **fields) -> Transaction:
         for key, value in fields.items():
+            if key == "notes":
+                continue
             if value is not None:
                 setattr(transaction, key, value)
         await self.session.commit()

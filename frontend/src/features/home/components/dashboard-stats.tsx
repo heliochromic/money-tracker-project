@@ -1,11 +1,23 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 
-import { getStatsByCategory, getStatsTimeSeries } from "@/api/stats";
+type TimeSeriesPoint = {
+  period: string;
+  income: number;
+  expenses: number;
+  investments: number;
+};
+
+type CategoryItem = {
+  category: string;
+  type: "expense" | "income" | "investment";
+  amount: number;
+};
 
 type Props = {
-  rangeStart: string;
-  rangeEnd: string;
+  timeSeries: TimeSeriesPoint[];
+  categories: CategoryItem[];
+  granularity: "day" | "week" | "month";
+  hasActivePlotSelection: boolean;
 };
 
 const BAR_COLORS = {
@@ -17,14 +29,49 @@ const BAR_COLORS = {
 type HoveredBar = {
   x: number;
   y: number;
+  width: number;
   label: string;
   amount: number;
-  color: string;
 };
 
 function compactCurrency(value: number): string {
   if (Math.abs(value) >= 1000) return `$${(value / 1000).toFixed(1)}k`;
   return `$${Math.round(value)}`;
+}
+
+function parseDateKey(date: string): Date {
+  return new Date(`${date}T00:00:00Z`);
+}
+
+function addPeriod(date: Date, granularity: "day" | "week" | "month"): Date {
+  const result = new Date(date);
+  if (granularity === "day") {
+    result.setUTCDate(result.getUTCDate() + 1);
+    return result;
+  }
+  if (granularity === "week") {
+    result.setUTCDate(result.getUTCDate() + 7);
+    return result;
+  }
+  result.setUTCMonth(result.getUTCMonth() + 1);
+  return result;
+}
+
+function formatPeriodLabel(period: string, granularity: "day" | "week" | "month"): string {
+  const date = parseDateKey(period);
+  if (granularity === "day") {
+    return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  }
+  if (granularity === "week") {
+    return `Week of ${date.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
+  }
+  return date.toLocaleDateString("en-US", { month: "short", year: "numeric" });
+}
+
+function pickTickIndices(length: number, maxTicks = 6): number[] {
+  if (length <= maxTicks) return Array.from({ length }, (_, index) => index);
+  const step = (length - 1) / (maxTicks - 1);
+  return Array.from({ length: maxTicks }, (_, index) => Math.round(index * step));
 }
 
 type TooltipProps = {
@@ -72,26 +119,9 @@ function SvgTooltip({ x, y, lines, chartWidth }: TooltipProps) {
   );
 }
 
-export function DashboardStats({ rangeStart, rangeEnd }: Props) {
+export function DashboardStats({ timeSeries, categories, granularity, hasActivePlotSelection }: Props) {
   const [hoveredBar, setHoveredBar] = useState<HoveredBar | null>(null);
 
-  const timeSeriesQuery = useQuery({
-    queryKey: ["stats", "time-series-dashboard", rangeStart, rangeEnd],
-    queryFn: () =>
-      getStatsTimeSeries({ granularity: "month", date_from: rangeStart, date_to: rangeEnd }),
-    retry: false
-  });
-
-  const categoryQuery = useQuery({
-    queryKey: ["stats", "by-category", "all", rangeStart, rangeEnd],
-    queryFn: () => getStatsByCategory({ date_from: rangeStart, date_to: rangeEnd }),
-    retry: false
-  });
-
-  const timeSeries = timeSeriesQuery.data ?? [];
-  const categories = categoryQuery.data ?? [];
-
-  // ── Bar chart geometry ──────────────────────────────────────
   const chartWidth = 720;
   const chartHeight = 240;
   const padLeft = 56;
@@ -101,30 +131,38 @@ export function DashboardStats({ rangeStart, rangeEnd }: Props) {
   const innerW = chartWidth - padLeft - padRight;
   const innerH = chartHeight - padTop - padBottom;
 
-  const allValues = timeSeries.flatMap((p) => [
-    Number(p.income),
-    Number(p.expenses),
-    Number(p.investments)
-  ]);
+  const allValues = timeSeries.flatMap((p) => [p.income, p.expenses, p.investments]);
   const maxVal = Math.max(...allValues, 1);
+  const periodBounds = timeSeries.map((point) => {
+    const start = parseDateKey(point.period);
+    const end = addPeriod(start, granularity);
+    return { start, end };
+  });
+  const minTime = periodBounds.length ? Math.min(...periodBounds.map((bound) => bound.start.getTime())) : 0;
+  const maxTime = periodBounds.length ? Math.max(...periodBounds.map((bound) => bound.end.getTime())) : 0;
+  const totalSpan = Math.max(maxTime - minTime, 24 * 60 * 60 * 1000);
+  const xForTime = (time: number) =>
+    timeSeries.length <= 1 ? padLeft + innerW / 2 : padLeft + ((time - minTime) / totalSpan) * innerW;
+  const groupCenters = periodBounds.map((bound) => xForTime((bound.start.getTime() + bound.end.getTime()) / 2));
+  const minCenterGap =
+    groupCenters.length > 1
+      ? groupCenters.slice(1).reduce((minGap, center, index) => Math.min(minGap, center - groupCenters[index]), Number.POSITIVE_INFINITY)
+      : innerW;
+  const interBarGap = 4;
+  const groupSlotWidth = Math.max(Math.min(minCenterGap * 0.72, 54), 24);
+  const constantBarWidth = Math.max((groupSlotWidth - interBarGap * 2) / 3, 6);
+  const tickIndices = pickTickIndices(timeSeries.length);
 
-  const groupCount = timeSeries.length;
-  const barGroupWidth = groupCount > 0 ? innerW / groupCount : 0;
-  const barPad = barGroupWidth * 0.15;
-  const barWidth = groupCount > 0 ? (barGroupWidth - barPad * 2) / 3 : 0;
-
-  // Y-axis ticks
   const yTicks = [0, 1, 2, 3, 4].map((i) => ({
     value: (i / 4) * maxVal,
     y: padTop + innerH - (i / 4) * innerH
   }));
 
-  // ── Category chart geometry ─────────────────────────────────
-  const maxCategoryAmount = Math.max(...categories.map((c) => Number(c.amount)), 1);
+  const nonZeroCategories = categories.filter((item) => item.amount > 0);
+  const maxCategoryAmount = Math.max(...nonZeroCategories.map((c) => c.amount), 1);
 
   return (
     <div className="stack">
-      {/* Grouped bar chart — income / expenses / investments per month */}
       <section className="surface-card">
         <p className="section-label">Trend</p>
         <h3 className="surface-title">Income vs Expenses vs Investments</h3>
@@ -139,8 +177,10 @@ export function DashboardStats({ rangeStart, rangeEnd }: Props) {
             <span className="legend-dot" style={{ background: BAR_COLORS.investments }} />Investments
           </span>
         </div>
-        {timeSeries.length === 0 ? (
-          <p className="surface-copy">No data for the selected range.</p>
+        {!hasActivePlotSelection ? (
+          <p className="surface-copy chart-empty-state">Select a type and category to see the chart.</p>
+        ) : timeSeries.length === 0 ? (
+          <p className="surface-copy chart-empty-state">No data for the selected filters.</p>
         ) : (
           <div className="chart-shell">
             <svg
@@ -149,7 +189,6 @@ export function DashboardStats({ rangeStart, rangeEnd }: Props) {
               xmlns="http://www.w3.org/2000/svg"
               onMouseLeave={() => setHoveredBar(null)}
             >
-              {/* Grid lines + Y-axis labels */}
               {yTicks.map(({ value, y }) => (
                 <g key={y}>
                   <line
@@ -174,28 +213,29 @@ export function DashboardStats({ rangeStart, rangeEnd }: Props) {
                 </g>
               ))}
 
-              {/* Bars */}
               {timeSeries.map((point, gi) => {
-                const groupX = padLeft + gi * barGroupWidth + barPad;
+                const groupCenter = groupCenters[gi];
                 const bars = [
-                  { key: "income",      label: "Income",      value: Number(point.income),      color: BAR_COLORS.income },
-                  { key: "expenses",    label: "Expenses",    value: Number(point.expenses),    color: BAR_COLORS.expenses },
-                  { key: "investments", label: "Investments", value: Number(point.investments), color: BAR_COLORS.investments }
-                ];
-                const periodLabel = new Date(point.period).toLocaleDateString("en-US", { month: "short", year: "numeric" });
+                  { key: "income", label: "Income", value: point.income, color: BAR_COLORS.income },
+                  { key: "expenses", label: "Expenses", value: point.expenses, color: BAR_COLORS.expenses },
+                  { key: "investments", label: "Investments", value: point.investments, color: BAR_COLORS.investments }
+                ].filter((bar) => bar.value > 0);
+                const periodLabel = formatPeriodLabel(point.period, granularity);
+                const clusterWidth = bars.length > 0 ? bars.length * constantBarWidth + (bars.length - 1) * interBarGap : 0;
+                const clusterStartX = groupCenter - clusterWidth / 2;
                 return bars.map((bar, bi) => {
-                  const barH = Math.max((bar.value / maxVal) * innerH, 2);
-                  const bx = groupX + bi * barWidth;
+                  const barH = (bar.value / maxVal) * innerH;
+                  const bx = clusterStartX + bi * (constantBarWidth + interBarGap);
                   const by = padTop + innerH - barH;
-                  const isHovered = hoveredBar?.x === bx && hoveredBar?.label === bar.label + " · " + periodLabel;
+                  const isHovered = hoveredBar?.x === bx && hoveredBar?.label === `${bar.label} · ${periodLabel}`;
                   return (
                     <rect
                       fill={bar.color}
                       height={barH}
-                      key={bar.key}
+                      key={`${point.period}-${bar.key}`}
                       opacity={hoveredBar && !isHovered ? 0.45 : 0.85}
                       rx="3"
-                      width={Math.max(barWidth - 2, 1)}
+                      width={constantBarWidth}
                       x={bx}
                       y={by}
                       style={{ cursor: "pointer", transition: "opacity 0.15s" }}
@@ -203,9 +243,9 @@ export function DashboardStats({ rangeStart, rangeEnd }: Props) {
                         setHoveredBar({
                           x: bx,
                           y: by,
-                          label: bar.label + " · " + periodLabel,
-                          amount: bar.value,
-                          color: bar.color
+                          width: constantBarWidth,
+                          label: `${bar.label} · ${periodLabel}`,
+                          amount: bar.value
                         })
                       }
                     />
@@ -213,40 +253,54 @@ export function DashboardStats({ rangeStart, rangeEnd }: Props) {
                 });
               })}
 
-              {/* Tooltip */}
-              {hoveredBar && (
+              {hoveredBar ? (
                 <SvgTooltip
                   chartWidth={chartWidth}
                   lines={[
                     hoveredBar.label,
                     new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(hoveredBar.amount)
                   ]}
-                  x={hoveredBar.x + barWidth / 2}
+                  x={hoveredBar.x + hoveredBar.width / 2}
                   y={hoveredBar.y}
                 />
-              )}
+              ) : null}
+
+              {tickIndices.map((index) => {
+                const point = timeSeries[index];
+                const bounds = periodBounds[index];
+                const x = (xForTime(bounds.start.getTime()) + xForTime(bounds.end.getTime())) / 2;
+                return (
+                  <text
+                    key={point.period}
+                    fill="rgba(17,33,23,0.55)"
+                    fontFamily="Manrope, sans-serif"
+                    fontSize="10"
+                    textAnchor="middle"
+                    x={x}
+                    y={chartHeight - 4}
+                  >
+                    {granularity === "month"
+                      ? new Date(point.period).toLocaleDateString("en-US", { month: "short", year: "2-digit" })
+                      : new Date(point.period).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                  </text>
+                );
+              })}
             </svg>
-            <div className="chart-axis">
-              {timeSeries.map((point) => (
-                <span key={point.period}>
-                  {new Date(point.period).toLocaleDateString("en-US", { month: "short", year: "2-digit" })}
-                </span>
-              ))}
-            </div>
           </div>
         )}
       </section>
 
-      {/* Horizontal category bar chart */}
       <section className="surface-card">
         <p className="section-label">Breakdown</p>
         <h3 className="surface-title">Top categories</h3>
-        {categories.length === 0 ? (
-          <p className="surface-copy">No data for the selected range.</p>
+        {!hasActivePlotSelection ? (
+          <p className="surface-copy chart-empty-state">Select a type and category to see the chart.</p>
+        ) : nonZeroCategories.length === 0 ? (
+          <p className="surface-copy chart-empty-state">No data for the selected filters.</p>
         ) : (
           <div className="category-bars">
-            {categories.map((item) => {
-              const pct = (Number(item.amount) / maxCategoryAmount) * 100;
+            {nonZeroCategories.map((item) => {
+              const pct = (item.amount / maxCategoryAmount) * 100;
               return (
                 <div className="category-bar-row" key={`${item.type}-${item.category}`}>
                   <div className="category-bar-label">
@@ -254,17 +308,14 @@ export function DashboardStats({ rangeStart, rangeEnd }: Props) {
                     <span className={`transaction-badge badge-${item.type}`}>{item.type}</span>
                   </div>
                   <div className="category-bar-track" title={`${pct.toFixed(1)}%`}>
-                    <div
-                      className={`category-bar-fill fill-${item.type}`}
-                      style={{ width: `${pct}%` }}
-                    />
+                    <div className={`category-bar-fill fill-${item.type}`} style={{ width: `${pct}%` }} />
                   </div>
                   <span className="category-bar-amount">
                     {new Intl.NumberFormat("en-US", {
                       style: "currency",
                       currency: "USD",
                       maximumFractionDigits: 0
-                    }).format(Number(item.amount))}
+                    }).format(item.amount)}
                   </span>
                 </div>
               );

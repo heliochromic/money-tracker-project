@@ -1,13 +1,11 @@
 import { useEffect } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
 
 import { deleteAccount, getCurrentUser, logout } from "@/api/auth";
 import { AccountSummary } from "@/features/account/components/account-summary";
 import { useSessionStore } from "@/store/session-store";
 
 export function AccountFeature() {
-  const navigate = useNavigate();
   const user = useSessionStore((state) => state.user);
   const setUser = useSessionStore((state) => state.setUser);
   const clearUser = useSessionStore((state) => state.clearUser);
@@ -22,7 +20,7 @@ export function AccountFeature() {
     mutationFn: logout,
     onSuccess: () => {
       clearUser();
-      navigate("/login");
+      window.location.assign("/login");
     }
   });
 
@@ -30,7 +28,7 @@ export function AccountFeature() {
     mutationFn: deleteAccount,
     onSuccess: () => {
       clearUser();
-      navigate("/login");
+      window.location.assign("/login");
     }
   });
 

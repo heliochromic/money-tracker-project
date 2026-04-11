@@ -1,6 +1,5 @@
 import { ChangeEvent, FormEvent, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
 
 import { ApiError } from "@/api/http";
 import { login, register } from "@/api/auth";
@@ -21,7 +20,6 @@ type LoginFormState = {
 };
 
 export function useLoginForm(): LoginFormState {
-  const navigate = useNavigate();
   const setUser = useSessionStore((state) => state.setUser);
   const [mode, setMode] = useState<"login" | "register">("login");
   const [name, setName] = useState("");
@@ -45,7 +43,7 @@ export function useLoginForm(): LoginFormState {
         updatedAt: user.updated_at,
         emailVerifiedAt: user.email_verified_at
       });
-      navigate("/account");
+      window.location.assign("/");
     },
     onError: (error) => {
       if (error instanceof ApiError) {

@@ -46,20 +46,11 @@ const itemsByPath: Record<string, AsideItem[]> = {
   ],
   "/account": [
     {
-      id: "account-card",
+      id: "account-support",
       type: "card",
-      label: "Panel",
-      title: "Account page",
-      body: "Client-owned session data stays separate from page composition and UI primitives."
-    },
-    {
-      id: "account-chat",
-      type: "chat",
-      title: "Recent activity",
-      messages: [
-        { id: "c", author: "System", text: "Profile details were loaded from the session store." },
-        { id: "d", author: "Admin", text: "Plan access is ready for gated features." }
-      ]
+      title: "There is no better investment than in the Ukrainian army.",
+      body: "🫙 https://savelife.in.ua/",
+      href: "https://savelife.in.ua/"
     }
   ]
 };

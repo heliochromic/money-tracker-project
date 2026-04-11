@@ -13,12 +13,12 @@ const copyByPath: Record<string, PanelCopy> = {
     asideBody: "Black framing, white canvas, and a sharp green panel mirror the source layout."
   },
   "/login": {
-    title: "welcome back",
+    title: "money tracker",
     asideTitle: "Login page",
     asideBody: "Feature-level form state keeps the route thin and ready for a real auth API."
   },
   "/account": {
-    title: "Your Account",
+    title: "money tracker",
     asideTitle: "Account page",
     asideBody: "Shared shell and isolated feature modules keep the UI scalable as the app grows."
   }
