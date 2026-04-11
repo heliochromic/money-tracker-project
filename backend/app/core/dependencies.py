@@ -8,9 +8,13 @@ from app.core.database import session_scope
 from app.core.security import read_session_token
 from app.models.user import User
 from app.repositories.health import HealthRepository
+from app.repositories.stats import StatsRepository
+from app.repositories.transactions import TransactionRepository
 from app.repositories.users import UserRepository
 from app.services.auth import AuthService
 from app.services.health import HealthService
+from app.services.stats import StatsService
+from app.services.transactions import TransactionService
 
 
 def get_app_settings() -> Settings:
@@ -65,3 +69,27 @@ async def get_current_user(
     service: AuthService = Depends(get_auth_service),
 ) -> User:
     return await service.get_current_user(user_id)
+
+
+async def get_transaction_repository(
+    session: AsyncSession | None = Depends(get_db_session),
+) -> TransactionRepository:
+    return TransactionRepository(session=session)
+
+
+async def get_transaction_service(
+    repository: TransactionRepository = Depends(get_transaction_repository),
+) -> TransactionService:
+    return TransactionService(repository=repository)
+
+
+async def get_stats_repository(
+    session: AsyncSession | None = Depends(get_db_session),
+) -> StatsRepository:
+    return StatsRepository(session=session)
+
+
+async def get_stats_service(
+    repository: StatsRepository = Depends(get_stats_repository),
+) -> StatsService:
+    return StatsService(repository=repository)
